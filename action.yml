@@ -1,5 +1,5 @@
 name: "DutyMeter 2026 Tariff & DDP Margin Audit"
-description: "Audit Shopify & headless commerce product CSVs in CI/CD for negative-margin SKUs under 2026 US Section 321 repeal + MPF & EU EUR 3+2 IOSS rules."
+description: "Audit Shopify & commerce CSVs in CI/CD for negative-margin SKUs under 2026 US Sec 321 repeal, MPF & EU EUR 3+2 IOSS."
 author: "FolkKey Engineering"
 
 branding:
