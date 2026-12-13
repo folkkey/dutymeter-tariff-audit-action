@@ -1,0 +1,99 @@
+name: "DutyMeter 2026 Tariff & DDP Margin Audit"
+description: "Audit Shopify & headless commerce product CSVs in CI/CD for negative-margin SKUs under 2026 US Section 321 repeal + MPF & EU EUR 3+2 IOSS rules."
+author: "FolkKey Engineering"
+
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  csv-path:
+    description: "Path to product catalog CSV or Shopify products_export.csv file."
+    required: false
+    default: "products.csv"
+  destinations:
+    description: "Comma-separated ISO-2 destination markets (e.g. 'US,DE,FR,GB,JP,CA,AU')."
+    required: false
+    default: "US,DE"
+  default-origin:
+    description: "Fallback ISO-2 manufacturing origin code when a CSV row omits origin (e.g. 'CN', 'VN', 'MX')."
+    required: false
+    default: "CN"
+  default-category:
+    description: "Fallback HS product category (apparel_knit, apparel_woven, sneakers_textile, leather_footwear, leather_bags, cosmetics_skincare, consumer_electronics, supplements, watches_jewelry, toys_games, home_kitchen, books_printed, auto_parts, sporting_goods)."
+    required: false
+    default: "apparel_knit"
+  default-shipping-usd:
+    description: "Fallback per-order parcel shipping cost in USD when omitted from CSV."
+    required: false
+    default: "6.50"
+  additional-us-tariff:
+    description: "Additional US Section 301 / reciprocal tariff surcharge rate applied to CN/HK origin SKUs unless overridden per row (e.g. '0.20' for +20%)."
+    required: false
+    default: "0.20"
+  min-margin-pct:
+    description: "Minimum acceptable post-duty DDP net margin percentage. SKUs below this threshold are flagged as loss/at-risk SKUs (default '0.0' flags negative-margin SKUs)."
+    required: false
+    default: "0.0"
+  max-loss-skus:
+    description: "Maximum allowed number of loss/below-threshold SKUs before failing the CI check (exit code 1)."
+    required: false
+    default: "0"
+  shipping-channel:
+    description: "US parcel clearance channel: 'EXPRESS_COURIER' ($2.62 informal MPF <= $2,500) or 'POSTAL' ($7.20 CBP mail fee <= $2,500). Shipments > $2,500 use formal MPF ($32.71-$634.62)."
+    required: false
+    default: "EXPRESS_COURIER"
+  effective-date:
+    description: "Customs clearance effective date in YYYY-MM-DD (default '2026-11-15' enables EU July 2026 EUR 3/HS flat duty + Nov 2026 EUR 2.00 UHF)."
+    required: false
+    default: "2026-11-15"
+  eu-warehouse:
+    description: "Set 'true' if EU orders dispatch from an EU bonded/3PL warehouse (EUR 0.50 UHF instead of EUR 2.00 direct parcel UHF)."
+    required: false
+    default: "false"
+  json-output:
+    description: "Optional file path to write the full structured JSON audit report."
+    required: false
+    default: ""
+
+outputs:
+  total-skus:
+    description: "Number of valid product SKUs audited."
+    value: ${{ steps.audit.outputs.total-skus }}
+  audited-routes:
+    description: "Total (SKU x Destination) corridor evaluations performed."
+    value: ${{ steps.audit.outputs.audited-routes }}
+  loss-skus:
+    description: "Number of unique SKUs falling below min-margin-pct in at least one destination."
+    value: ${{ steps.audit.outputs.loss-skus }}
+  loss-routes:
+    description: "Number of (SKU x Destination) pairs falling below min-margin-pct."
+    value: ${{ steps.audit.outputs.loss-routes }}
+  lowest-margin-pct:
+    description: "Lowest post-duty DDP net margin percentage observed across all audited routes."
+    value: ${{ steps.audit.outputs.lowest-margin-pct }}
+  total-duty-tax-usd:
+    description: "Aggregate customs duty + MPF/UHF + import VAT/GST across one unit of every audited route (USD)."
+    value: ${{ steps.audit.outputs.total-duty-tax-usd }}
+
+runs:
+  using: "composite"
+  steps:
+    - id: audit
+      name: Run DutyMeter 2026 Tariff & DDP Margin Audit
+      shell: bash
+      env:
+        INPUT_CSV_PATH: ${{ inputs.csv-path }}
+        INPUT_DESTINATIONS: ${{ inputs.destinations }}
+        INPUT_DEFAULT_ORIGIN: ${{ inputs.default-origin }}
+        INPUT_DEFAULT_CATEGORY: ${{ inputs.default-category }}
+        INPUT_DEFAULT_SHIPPING_USD: ${{ inputs.default-shipping-usd }}
+        INPUT_ADDITIONAL_US_TARIFF: ${{ inputs.additional-us-tariff }}
+        INPUT_MIN_MARGIN_PCT: ${{ inputs.min-margin-pct }}
+        INPUT_MAX_LOSS_SKUS: ${{ inputs.max-loss-skus }}
+        INPUT_SHIPPING_CHANNEL: ${{ inputs.shipping-channel }}
+        INPUT_EFFECTIVE_DATE: ${{ inputs.effective-date }}
+        INPUT_EU_WAREHOUSE: ${{ inputs.eu-warehouse }}
+        INPUT_JSON_OUTPUT: ${{ inputs.json-output }}
+      run: |
+        python3 "${{ github.action_path }}/audit_tariffs.py"

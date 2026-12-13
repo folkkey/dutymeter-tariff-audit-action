@@ -1,0 +1,34 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-self-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run Python Zero-Dep Unit Test Suite
+        run: python3 -m unittest discover -s tests -v
+
+      - name: Dogfood Composite Action on Sample Shopify Export
+        id: sample_audit
+        uses: ./
+        with:
+          csv-path: examples/sample-shopify-products.csv
+          destinations: US,DE,FR,GB,JP
+          max-loss-skus: "0"
+          json-output: /tmp/dutymeter-audit.json
+
+      - name: Verify Action Outputs
+        run: |
+          test "${{ steps.sample_audit.outputs.total-skus }}" = "4"
+          test "${{ steps.sample_audit.outputs.loss-skus }}" = "0"
