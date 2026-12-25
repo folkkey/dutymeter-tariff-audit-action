@@ -1,5 +1,5 @@
 name: "DutyMeter 2026 Tariff & DDP Margin Audit"
-description: "Audit Shopify & headless commerce product CSVs in CI/CD for negative-margin SKUs under 2026 US Section 321 repeal + MPF & EU EUR 3+2 IOSS rules."
+description: "Audit Shopify & headless commerce product CSVs in CI/CD for negative-margin SKUs under 2026-2027 US Section 321 repeal + FY2027 CBP MPF & EU EUR 3/HS enacted flat duty (+ proposed EUR 2 UHF)."
 author: "FolkKey Engineering"
 
 branding:
@@ -40,15 +40,15 @@ inputs:
     required: false
     default: "0"
   shipping-channel:
-    description: "US parcel clearance channel: 'EXPRESS_COURIER' ($2.62 informal MPF <= $2,500) or 'POSTAL' ($7.20 CBP mail fee <= $2,500). Shipments > $2,500 use formal MPF ($32.71-$634.62)."
+    description: "US parcel clearance channel: 'EXPRESS_COURIER' ($2.77 FY2027 automated informal MPF <= $2,500) or 'POSTAL' ($7.61 FY2027 CBP mail fee <= $2,500). Shipments > $2,500 use Formal Entry Type 01 MPF ($34.58-$670.86 at 0.3464%)."
     required: false
     default: "EXPRESS_COURIER"
   effective-date:
-    description: "Customs clearance effective date in YYYY-MM-DD (default '2026-11-15' enables EU July 2026 EUR 3/HS flat duty + Nov 2026 EUR 2.00 UHF)."
+    description: "Customs clearance effective date in YYYY-MM-DD (default '2026-11-15' enables EU July 2026 EUR 3.00/HS enacted flat duty + proposed/pending Nov 2026 EUR 2.00 UHF)."
     required: false
     default: "2026-11-15"
   eu-warehouse:
-    description: "Set 'true' if EU orders dispatch from an EU bonded/3PL warehouse (EUR 0.50 UHF instead of EUR 2.00 direct parcel UHF)."
+    description: "Set 'true' if EU orders dispatch from an EU bonded/3PL warehouse (proposed EUR 0.50 UHF instead of proposed EUR 2.00 direct parcel UHF; pending final adoption)."
     required: false
     default: "false"
   json-output:

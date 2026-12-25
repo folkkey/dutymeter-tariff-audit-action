@@ -4,10 +4,11 @@ DutyMeter 2026-2027 Cross-Border Tariff & DDP Margin CI/CD Auditor.
 
 Zero-dependency Python 3 standard-library engine auditing product catalog CSVs
 and Shopify product exports against:
-  - US Section 321 ($800 de minimis) repeal + CBP Informal ($2.62 courier /
-    $7.20 postal <= $2,500) & Formal ($32.71-$634.62 at 0.3464% > $2,500) MPF
-  - EU July 1, 2026 EUR 3.00 flat customs duty per 6-digit HS subheading (<= EUR 150)
-    + November 1, 2026 EUR 2.00 Union Handling Fee (EUR 0.50 EU warehouse) + 27-state VAT
+  - US Section 321 ($800 de minimis) repeal + FY2027 CBP MPF (91 FR 48398):
+    Informal automated courier ($2.77) / postal mail fee ($7.61) <= $2,500 &
+    Formal Entry Type 01 ($34.58-$670.86 at 0.3464% > $2,500)
+  - EU July 1, 2026 EUR 3.00 enacted flat customs duty per 6-digit HS subheading (<= EUR 150)
+    + proposed/pending EUR 2.00 Union Handling Fee (EUR 0.50 EU warehouse) + 27-state VAT
   - UK GBP 135 threshold + 20% VAT, Japan JPY 10,000 + HS 61/4202/64 exclusions + JCT,
     Canada CIRO / CUSMA thresholds + 5% GST, and Australia AUD 1,000 LVIG 10% GST.
 
@@ -54,7 +55,7 @@ EU_VAT_RATES: Dict[str, Tuple[float, float, float]] = {
     "CZ": (0.21, 0.12, 0.00),
     "DK": (0.25, 0.25, 0.25),
     "EE": (0.24, 0.24, 0.09),
-    "FI": (0.255, 0.14, 0.10),
+    "FI": (0.255, 0.135, 0.135),
     "FR": (0.20, 0.055, 0.055),
     "DE": (0.19, 0.07, 0.07),
     "GR": (0.24, 0.13, 0.06),
@@ -68,7 +69,7 @@ EU_VAT_RATES: Dict[str, Tuple[float, float, float]] = {
     "NL": (0.21, 0.09, 0.09),
     "PL": (0.23, 0.05, 0.05),
     "PT": (0.23, 0.06, 0.06),
-    "RO": (0.19, 0.09, 0.05),
+    "RO": (0.21, 0.11, 0.11),
     "SK": (0.23, 0.19, 0.05),
     "SI": (0.22, 0.095, 0.05),
     "ES": (0.21, 0.10, 0.04),
@@ -403,16 +404,16 @@ def evaluate_route(
             duty_usd = round(fob_usd * effective_rate, 2)
 
             if fob_usd > 2500.0:
-                fee_usd = round(max(32.71, min(634.62, fob_usd * 0.003464)), 2)
-                mpf_label = f"Formal MPF ${fee_usd:.2f}"
+                fee_usd = round(max(34.58, min(670.86, fob_usd * 0.003464)), 2)
+                mpf_label = f"Formal Entry Type 01 MPF ${fee_usd:.2f}"
             elif shipping_channel.upper() == "POSTAL":
-                fee_usd = 7.20
-                mpf_label = "Postal CBP fee $7.20"
+                fee_usd = 7.61
+                mpf_label = "Postal CBP fee $7.61"
             else:
-                fee_usd = 2.62
-                mpf_label = "Informal MPF $2.62"
+                fee_usd = 2.77
+                mpf_label = "Informal MPF $2.77"
 
-            regime_note = f"US Sec 321 repealed ({effective_rate * 100:.1f}% duty + {mpf_label})"
+            regime_note = f"US Sec 321 repealed ({effective_rate * 100:.1f}% duty + FY2027 {mpf_label})"
 
     elif dest in EU_VAT_RATES:
         eur_per_usd = USD_TO_CURRENCY["EUR"]
@@ -431,13 +432,14 @@ def evaluate_route(
         if fob_eur <= 150.0:
             if effective_date >= "2026-07-01":
                 duty_eur = 3.00 * item.distinct_hs_lines
-                duty_label = f"EUR {duty_eur:.2f} flat ({item.distinct_hs_lines} HS)"
+                duty_label = f"EUR {duty_eur:.2f} enacted flat ({item.distinct_hs_lines} HS)"
             else:
                 duty_eur = 0.0
                 duty_label = "EUR 0 (<2026-07-01)"
             vat_eur = (cif_eur + duty_eur + uhf_eur) * vat_rate
+            uhf_suffix = " (proposed)" if uhf_eur > 0 else ""
             regime_note = (
-                f"EU IOSS <=150 EUR ({duty_label} + EUR {uhf_eur:.2f} UHF + {vat_rate * 100:.1f}% VAT)"
+                f"EU IOSS <=150 EUR ({duty_label} + EUR {uhf_eur:.2f} UHF{uhf_suffix} + {vat_rate * 100:.1f}% VAT)"
             )
         else:
             base_rate = (
@@ -447,8 +449,9 @@ def evaluate_route(
             )
             duty_eur = cif_eur * base_rate
             vat_eur = (cif_eur + duty_eur + uhf_eur) * vat_rate
+            uhf_suffix = " (proposed)" if uhf_eur > 0 else ""
             regime_note = (
-                f"EU Formal >150 EUR ({base_rate * 100:.1f}% CIF duty + EUR {uhf_eur:.2f} UHF + {vat_rate * 100:.1f}% VAT)"
+                f"EU Formal >150 EUR ({base_rate * 100:.1f}% CIF duty + EUR {uhf_eur:.2f} UHF{uhf_suffix} + {vat_rate * 100:.1f}% VAT)"
             )
 
         duty_usd = round(duty_eur * usd_per_eur, 2)
@@ -796,7 +799,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         "--shipping-channel",
         default=os.environ.get("INPUT_SHIPPING_CHANNEL", "EXPRESS_COURIER"),
         choices=["EXPRESS_COURIER", "POSTAL"],
-        help="US shipping channel: EXPRESS_COURIER ($2.62 MPF) or POSTAL ($7.20).",
+        help="US shipping channel: EXPRESS_COURIER ($2.77 FY2027 informal MPF) or POSTAL ($7.61 FY2027 CBP mail fee).",
     )
     parser.add_argument(
         "--effective-date",
@@ -807,7 +810,7 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
         "--eu-warehouse",
         action="store_true",
         default=os.environ.get("INPUT_EU_WAREHOUSE", "false").strip().lower() == "true",
-        help="Use EU warehouse UHF (EUR 0.50 instead of EUR 2.00).",
+        help="Use EU warehouse proposed UHF (EUR 0.50 instead of proposed EUR 2.00; pending final adoption).",
     )
     parser.add_argument(
         "--json-output",

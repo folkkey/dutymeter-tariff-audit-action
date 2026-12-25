@@ -9,7 +9,7 @@ import audit_tariffs
 
 class TestDutyMeterTariffAuditAction(unittest.TestCase):
     def test_us_section_321_repeal_informal_and_formal_mpf(self) -> None:
-        # Sub-$800 CN knitted apparel: 16.5% MFN + 20% Sec 301 = 36.5% duty + $2.62 informal MPF
+        # Sub-$800 CN knitted apparel: 16.5% MFN + 20% Sec 301 = 36.5% duty + FY2027 $2.77 informal MPF
         low_item = audit_tariffs.SkuRecord(
             sku="TEE-LOW-22",
             title="Budget Cotton Tee",
@@ -27,11 +27,21 @@ class TestDutyMeterTariffAuditAction(unittest.TestCase):
             shipping_channel="EXPRESS_COURIER",
         )
         self.assertAlmostEqual(ev_low.duty_usd, round(22.00 * 0.365, 2))
-        self.assertAlmostEqual(ev_low.fee_usd, 2.62)
+        self.assertAlmostEqual(ev_low.fee_usd, 2.77)
         self.assertTrue(ev_low.is_loss)
         self.assertLess(ev_low.net_margin_pct, 0.0)
 
-        # > $2,500 B2B/high-ticket order triggers formal MPF (0.3464% clamped [$32.71, $634.62])
+        # Postal channel <= $2,500 uses FY2027 $7.61 CBP mail fee
+        ev_postal = audit_tariffs.evaluate_route(
+            low_item,
+            destination="US",
+            additional_us_tariff=0.20,
+            min_margin_pct=0.0,
+            shipping_channel="POSTAL",
+        )
+        self.assertAlmostEqual(ev_postal.fee_usd, 7.61)
+
+        # > $2,500 B2B/high-ticket order triggers Formal Entry Type 01 MPF (0.3464% clamped [$34.58, $670.86])
         high_item = audit_tariffs.SkuRecord(
             sku="WATCH-LUX-3000",
             title="Chronograph Watch Batch",
@@ -42,12 +52,38 @@ class TestDutyMeterTariffAuditAction(unittest.TestCase):
             shipping_usd=35.00,
         )
         ev_formal = audit_tariffs.evaluate_route(high_item, destination="US")
-        self.assertAlmostEqual(ev_formal.fee_usd, 32.71)
+        self.assertAlmostEqual(ev_formal.fee_usd, 34.58)
         self.assertFalse(ev_formal.is_loss)
+
+        # Mid-range formal MPF ($50,000 * 0.3464% = $173.20)
+        mid_formal_item = audit_tariffs.SkuRecord(
+            sku="WATCH-BATCH-50K",
+            title="Wholesale Watch Batch",
+            origin="DE",
+            category="watches_jewelry",
+            cogs_usd=18000.00,
+            retail_price_usd=50000.00,
+            shipping_usd=250.00,
+        )
+        ev_mid_formal = audit_tariffs.evaluate_route(mid_formal_item, destination="US")
+        self.assertAlmostEqual(ev_mid_formal.fee_usd, 173.20)
+
+        # Max cap formal MPF ($250,000 * 0.3464% = $866 -> clamped to FY2027 $670.86)
+        max_formal_item = audit_tariffs.SkuRecord(
+            sku="WATCH-BATCH-250K",
+            title="Enterprise Watch Container",
+            origin="DE",
+            category="watches_jewelry",
+            cogs_usd=90000.00,
+            retail_price_usd=250000.00,
+            shipping_usd=1200.00,
+        )
+        ev_max_formal = audit_tariffs.evaluate_route(max_formal_item, destination="US")
+        self.assertAlmostEqual(ev_max_formal.fee_usd, 670.86)
 
     def test_eu_2026_3_euro_flat_duty_and_2_euro_uhf(self) -> None:
         # EUR 30 (~$32.40) 2-HS-line parcel into Germany (19% VAT) on 2026-11-15:
-        # EUR 3.00 * 2 = EUR 6.00 flat duty + EUR 2.00 UHF + 19% VAT on (CIF + 6 + 2)
+        # EUR 3.00 * 2 = EUR 6.00 enacted flat duty + EUR 2.00 proposed UHF + 19% VAT on (CIF + 6 + 2)
         item = audit_tariffs.SkuRecord(
             sku="BUNDLE-2HS",
             title="2-SKU Accessory Bundle",
@@ -67,10 +103,10 @@ class TestDutyMeterTariffAuditAction(unittest.TestCase):
         # 6 EUR * 1.08 = $6.48 duty; 2 EUR * 1.08 = $2.16 UHF
         self.assertAlmostEqual(ev_de.duty_usd, 6.48, places=2)
         self.assertAlmostEqual(ev_de.fee_usd, 2.16, places=2)
-        self.assertIn("EUR 6.00 flat (2 HS)", ev_de.regime_note)
-        self.assertIn("EUR 2.00 UHF", ev_de.regime_note)
+        self.assertIn("EUR 6.00 enacted flat (2 HS)", ev_de.regime_note)
+        self.assertIn("EUR 2.00 UHF (proposed)", ev_de.regime_note)
 
-        # EU warehouse dispatch reduces UHF from EUR 2.00 to EUR 0.50 ($0.54)
+        # EU warehouse dispatch reduces proposed UHF from EUR 2.00 to EUR 0.50 ($0.54)
         ev_wh = audit_tariffs.evaluate_route(
             item,
             destination="DE",
@@ -78,6 +114,7 @@ class TestDutyMeterTariffAuditAction(unittest.TestCase):
             eu_warehouse=True,
         )
         self.assertAlmostEqual(ev_wh.fee_usd, 0.54, places=2)
+        self.assertIn("EUR 0.50 UHF (proposed)", ev_wh.regime_note)
 
     def test_shopify_csv_export_and_step_summary_pass_and_fail(self) -> None:
         repo_root = Path(__file__).resolve().parent.parent

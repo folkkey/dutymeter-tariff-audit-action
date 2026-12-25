@@ -10,8 +10,8 @@ Prevent silent cross-border gross-margin wipeouts in CI/CD before product price 
 
 **`folkkey/dutymeter-tariff-audit-action@v1`** is a zero-dependency composite GitHub Action (pure Python 3 stdlib, sub-second runtime, zero external network calls or COGS uploads) that audits a repository's `products.csv` or native **Shopify Product CSV export** against **2026–2027 cross-border customs & de minimis reforms**:
 
-- **United States — Section 321 (`$800` De Minimis) Repeal & CBP MPF:** Models MFN duty + Section 301 / reciprocal surcharges from `$0.01` FOB value alongside **CBP Informal Entry MPF** (`$2.62` automated courier / `$7.20` postal `<= $2,500`) and **Formal Entry MPF** (`0.3464%`, clamped `$32.71–$634.62` above `$2,500`).
-- **European Union (All 27 Member States) — July 2026 `€3/HS` Flat Duty + Nov 2026 `€2` UHF:** Replaces legacy sub-`€150` duty-free treatment with the **`€3.00` flat customs duty per distinct 6-digit HS subheading** (`2026-07-01`), **`€2.00` direct-parcel Union Handling Fee** (`€0.50` EU bonded/3PL warehouse, `2026-11-01`), and exact destination Member State Import VAT (`17%–27%`) on `(CIF + duty + UHF)`.
+- **United States — Section 321 (`$800` De Minimis) Repeal & FY2027 CBP MPF (`91 FR 48398`):** Models MFN duty + Section 301 / reciprocal surcharges from `$0.01` FOB value alongside **FY2027 CBP Informal Entry MPF** (`$2.77` automated informal courier / `$7.61` postal mail fee `<= $2,500`) and **Formal Entry Type 01 MPF** (`0.3464%`, clamped `$34.58–$670.86` above `$2,500`).
+- **European Union (All 27 Member States) — July 2026 `€3.00/HS` Enacted Flat Duty + Proposed `€2.00` UHF:** Replaces legacy sub-`€150` duty-free treatment with the **enacted `€3.00` flat customs duty per distinct 6-digit HS subheading** (`2026-07-01`), the **proposed / pending-adoption `€2.00` direct-parcel Union Handling Fee** (`€0.50` EU bonded/3PL warehouse, target `2026-11-01`), and exact destination Member State Import VAT (`17%–27%`) on `(CIF + duty + UHF)`.
 - **UK (`£135` + 20% VAT), Japan (`¥10,000` + HS 61/6403/6404/4202 knitwear/footwear/leather exclusions + JCT), Canada (`CIRO` / `CUSMA` + 5% GST), & Australia (`AUD $1,000` LVIG 10% GST).**
 - **Rich GitHub Step Summary:** Writes a sorted Markdown margin table directly to every Pull Request check summary and exits `1` when negative-margin (`LOSS`) SKUs exceed `max-loss-skus`.
 
@@ -94,9 +94,9 @@ Supported `category` values: `apparel_knit`, `apparel_woven`, `sneakers_textile`
 | `additional-us-tariff` | `0.20` | Additional US Section 301 / reciprocal surcharge applied to `CN`/`HK` origins unless overridden per row. |
 | `min-margin-pct` | `0.0` | Minimum acceptable post-duty DDP net margin `%` (`0.0` flags money-losing negative-margin SKUs). |
 | `max-loss-skus` | `0` | Maximum allowed unique SKUs falling below `min-margin-pct` before failing CI (`exit 1`). |
-| `shipping-channel` | `EXPRESS_COURIER` | `EXPRESS_COURIER` (`$2.62` US informal MPF) or `POSTAL` (`$7.20` CBP mail fee). Orders `> $2,500` automatically apply `$32.71–$634.62` formal MPF. |
-| `effective-date` | `2026-11-15` | `YYYY-MM-DD` clearance date (`>= 2026-07-01` activates EU `€3/HS` flat duty; `>= 2026-11-01` activates `€2.00` UHF). |
-| `eu-warehouse` | `false` | Set `true` for EU bonded/3PL dispatch (`€0.50` UHF instead of `€2.00` direct parcel UHF). |
+| `shipping-channel` | `EXPRESS_COURIER` | `EXPRESS_COURIER` (`$2.77` FY2027 automated informal MPF) or `POSTAL` (`$7.61` FY2027 CBP mail fee). Orders `> $2,500` automatically apply `$34.58–$670.86` Formal Entry Type 01 MPF (`0.3464%`). |
+| `effective-date` | `2026-11-15` | `YYYY-MM-DD` clearance date (`>= 2026-07-01` activates EU `€3.00/HS` enacted flat duty; `>= 2026-11-01` activates proposed/pending `€2.00` UHF). |
+| `eu-warehouse` | `false` | Set `true` for EU bonded/3PL dispatch (proposed `€0.50` UHF instead of proposed `€2.00` direct parcel UHF; pending final adoption). |
 | `json-output` | `""` | Optional file path to emit the full structured JSON audit report. |
 
 ### Outputs
@@ -132,7 +132,8 @@ python3 -m unittest discover -s tests -v
 ## Ecosystem & Interactive Tools
 
 - **[DutyMeter Bulk CSV SKU Simulator (`$9` Founder Pass — Code `FOUNDER9`)](https://dutymeter.com/bulk-csv/):** Audit & reprice entire 10,000-SKU Shopify catalogs 100% in browser RAM with zero server upload and instant DDP repricing CSV export.
-- **[DutyMeter 32-Country Landed Cost Calculator](https://dutymeter.com/):** Interactive 5-language (`EN/DE/FR/ES/JA`) single-parcel landed cost, US Section 321 repeal, and EU IOSS `€3 + €2 UHF` comparator.
+- **[DutyMeter 2026–2027 Cross-Border Tariff Shock Index](https://dutymeter.com/shock-index-2026/):** Top 50 e-commerce HS6 categories ranked by US (FY2027 MPF + Sec 301) and EU (`€3/HS` enacted + `€2` proposed UHF) landed-cost shock.
+- **[DutyMeter 32-Country Landed Cost Calculator](https://dutymeter.com/):** Interactive 5-language (`EN/DE/FR/ES/JA`) single-parcel landed cost, US Section 321 repeal, and EU IOSS `€3/HS` enacted flat duty (+ proposed `€2` UHF) comparator.
 - **[DutyMeter Remote MCP Server](https://folkkey.github.io/dutymeter-mcp/):** Public authless Streamable-HTTP MCP server (`https://api.novaerp.vn/mcp/dutymeter`) for AI coding & commerce agents.
 
 ## Regulatory Disclaimer & License
